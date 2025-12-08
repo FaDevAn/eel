@@ -1,3 +1,7 @@
+import test_cases.calculation.test_plus_same_types;
+
 fn main: int32(args: string[]) {
+    println("Testing summation of same typed numbers");
+    test_plus_same_types();
     ret 0;
 }

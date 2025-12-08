@@ -67,6 +67,7 @@ impl Lexer {
                 }
             }
             ',' => TokenType::Comma,
+            '.' => TokenType::Dot,
 
             // Comments and Operators
             '/' => {

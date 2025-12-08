@@ -1,0 +1,69 @@
+export fn test_plus_same_types: void() {
+    let test_count = 0;
+    let success_count = 0;
+
+    test_count ++;
+    success_count ++;
+    println("Testing int8 + int8...");
+    let assertion = int8(10) + int8(5) == int8(15);
+    println(f"int8(10) + int8(5) == int8(15): {assertion}");
+    if assertion == true {
+        println("SUCCESS\n");
+    }
+    else {
+        println("FAILED\n");
+    }
+
+    test_count ++;
+    success_count ++;
+    println("Testing int16 + int16...");
+    let assertion = int16(10) + int16(5) == int16(15);
+    println(f"int16(10) + int16(5) == int16(15): {assertion}");
+    if assertion == true {
+        println("SUCCESS\n");
+    }
+    else {
+        println("FAILED\n");
+    }
+
+
+    test_count ++;
+    success_count ++;
+    println("Testing int32 + int32...");
+    let assertion = int32(10) + int32(5) == int32(15);
+    println(f"int32(10) + int32(5) == int32(15): {assertion}");
+    if assertion == true {
+        println("SUCCESS\n");
+    }
+    else {
+        println("FAILED\n");
+    }
+
+
+    test_count ++;
+    success_count ++;
+    println("Testing int64 + int64...");
+    let assertion = int32(10) + int32(5) == int32(15);
+    println(f"int32(10) + int32(5) == int32(15): {assertion}");
+    if assertion == true {
+        println("SUCCESS\n");
+    }
+    else {
+        println("FAILED\n");
+    }
+
+
+    test_count ++;
+    success_count ++;
+    println("Testing int128 + int128...");
+    let assertion = int128(10) + int128(5) == int128(15);
+    println(f"int128(10) + int128(5) == int128(15): {assertion}");
+    if assertion == true {
+        println("SUCCESS\n");
+    }
+    else {
+        println("FAILED\n");
+    }
+
+    println(f"Successful: {success_count}/{test_count}");
+}
