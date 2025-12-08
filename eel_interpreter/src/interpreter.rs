@@ -62,35 +62,26 @@ impl Interpreter {
     }
     
     pub fn interpret(&mut self, program: Program, program_args: Vec<String>) -> Result<i32, String> {
-        // Process imports first
         for import in &program.imports {
             self.process_import(import)?;
         }
         
-        // Initialize global variables
         for global in &program.globals {
             self.initialize_global(global)?;
         }
         
-        // Store all structs
         for struct_def in program.structs {
             self.structs.insert(struct_def.name.clone(), struct_def);
         }
         
-        // Store all functions
         for function in program.functions {
             self.functions.insert(function.name.clone(), function);
         }
         
-        // Find and execute main function
         if let Some(main_func) = self.functions.get("main").cloned() {
-            // Check if main expects arguments
             let arguments = if main_func.parameters.is_empty() {
-                // main() with no parameters
                 vec![]
             } else {
-                // main(args: string[]) with parameters
-                // Convert command-line arguments to EEL string array
                 let args: Vec<Value> = program_args
                     .into_iter()
                     .map(|s| Value::String(s))
@@ -101,14 +92,13 @@ impl Interpreter {
             
             let result = self.execute_function_with_args(&main_func, arguments)?;
             
-            // The main function can return an integer or void
             match result {
                 Value::Int32(exit_code) => Ok(exit_code),
                 Value::Int8(exit_code) => Ok(exit_code as i32),
                 Value::Int16(exit_code) => Ok(exit_code as i32),
                 Value::Int64(exit_code) => Ok(exit_code as i32),
                 Value::Int128(exit_code) => Ok(exit_code as i32),
-                Value::Void => Ok(0), // Void main functions return 0 by default
+                Value::Void => Ok(0),
                 _ => Err(format!("Main function must return an integer or void, got {:?}", result)),
             }
         } else {
@@ -117,7 +107,6 @@ impl Interpreter {
     }
     
     fn execute_function_with_args(&mut self, function: &FunctionDefinition, arguments: Vec<Value>) -> Result<Value, String> {
-        // Check argument count
         if arguments.len() != function.parameters.len() {
             return Err(format!(
                 "Function '{}' expects {} arguments, got {}",
@@ -129,9 +118,7 @@ impl Interpreter {
         
         self.environment.push_scope();
         
-        // Bind parameters to arguments
         for (param, arg_value) in function.parameters.iter().zip(arguments.iter()) {
-            // TODO: Type checking - verify arg_value matches param.param_type
             self.environment.define(param.name.clone(), arg_value.clone());
         }
         
@@ -157,7 +144,6 @@ impl Interpreter {
         
         self.environment.pop_scope();
         
-        // Check if non-void function returned a value
         use Type;
         if !matches!(function.return_type, Type::Void) && !has_returned {
             return Err(format!(
@@ -170,22 +156,18 @@ impl Interpreter {
     }
     
     fn process_import(&mut self, import: &ImportStatement) -> Result<(), String> {
-        // Load the module and clone ALL data we need immediately to avoid borrow checker issues
         let module = self.module_loader.load_module(&import.path)?;
         let module_imports = module.imports.clone();
         let functions = module.functions.clone();
         let structs = module.structs.clone();
         let globals = module.globals.clone();
         
-        // Process the module's imports first (transitive imports)
-        // This ensures that any dependencies the module needs are also available
         for module_import in &module_imports {
             self.process_import(module_import)?;
         }
         
         match &import.items {
             ImportItem::Wildcard => {
-                // Import all exported items
                 for func in &functions {
                     if func.is_exported {
                         self.functions.insert(func.name.clone(), func.clone());
@@ -200,18 +182,15 @@ impl Interpreter {
                 
                 for global in &globals {
                     if global.is_exported {
-                        // Initialize and store the global variable
                         let value = self.evaluate_expression(&global.value)?;
                         self.environment.define(global.name.clone(), value);
                     }
                 }
             }
             ImportItem::Specific(items) => {
-                // Import only specified items
                 for item_name in items {
                     let mut found = false;
                     
-                    // Check functions
                     for func in &functions {
                         if &func.name == item_name {
                             if !func.is_exported {
@@ -225,7 +204,6 @@ impl Interpreter {
                     }
                     
                     if !found {
-                        // Check structs
                         for struct_def in &structs {
                             if &struct_def.name == item_name {
                                 if !struct_def.is_exported {
@@ -240,7 +218,6 @@ impl Interpreter {
                     }
                     
                     if !found {
-                        // Check global variables
                         for global in &globals {
                             if &global.name == item_name {
                                 if !global.is_exported {
@@ -262,10 +239,8 @@ impl Interpreter {
                 }
             }
             ImportItem::Single(item_name) => {
-                // Import a single item
                 let mut found = false;
                 
-                // Check functions
                 for func in &functions {
                     if &func.name == item_name {
                         if !func.is_exported {
@@ -279,7 +254,6 @@ impl Interpreter {
                 }
                 
                 if !found {
-                    // Check structs
                     for struct_def in &structs {
                         if &struct_def.name == item_name {
                             if !struct_def.is_exported {
@@ -294,7 +268,6 @@ impl Interpreter {
                 }
                 
                 if !found {
-                    // Check global variables
                     for global in &globals {
                         if &global.name == item_name {
                             if !global.is_exported {
@@ -334,9 +307,7 @@ impl Interpreter {
             Statement::VariableDeclaration { name, var_type, value } => {
                 let value = self.evaluate_expression(value)?;
                 
-                // TODO: Type checking with var_type
                 if let Some(_expected_type) = var_type {
-                    // Perform type checking here
                 }
                 
                 self.environment.define(name.clone(), value);
@@ -348,10 +319,8 @@ impl Interpreter {
                 Ok(ControlFlow::None)
             }
             Statement::MemberAssignment { object, member, value } => {
-                // Evaluate the new value
                 let new_value = self.evaluate_expression(value)?;
                 
-                // Handle 'this' specially
                 if matches!(object, Expression::This) {
                     if let Some(ref mut instance) = self.current_struct_instance {
                         instance.insert(member.clone(), new_value);
@@ -361,15 +330,11 @@ impl Interpreter {
                     }
                 }
                 
-                // For other objects, we'd need to evaluate and update
-                // This is complex and requires mutable references
                 Err("Member assignment to non-this objects not yet supported".to_string())
             }
             Statement::ArrayAssignment { array, index, value } => {
-                // Evaluate the new value
                 let new_value = self.evaluate_expression(value)?;
                 
-                // Evaluate the index
                 let index_value = self.evaluate_expression(index)?;
                 let index_num = match index_value {
                     Value::Int32(i) => i as usize,
@@ -379,13 +344,10 @@ impl Interpreter {
                     _ => return Err(format!("Array index must be an integer, got {:?}", index_value)),
                 };
                 
-                // Handle array variable assignment
                 if let Expression::Identifier(array_name) = array {
-                    // Get the current array value
                     let array_value = self.environment.get(array_name)
                         .ok_or_else(|| format!("Undefined variable: {}", array_name))?;
-                    
-                    // Modify the array IN-PLACE using RefCell
+
                     if let Value::Array(ref elements) = array_value {
                         let mut borrowed = elements.borrow_mut();
                         if index_num >= borrowed.len() {
@@ -397,14 +359,11 @@ impl Interpreter {
                         Err(format!("Cannot index into non-array value"))
                     }
                 } else if let Expression::MemberAccess { object, member } = array {
-                    // Handle member access like testArr.arr[0] = value
                     if let Expression::Identifier(object_name) = &**object {
-                        // Get the object (struct instance)
                         let object_value = self.environment.get(object_name)
                             .ok_or_else(|| format!("Undefined variable: {}", object_name))?;
                         
                         if let Value::StructInstance { ref fields, .. } = object_value {
-                            // Get the array member
                             if let Some(Value::Array(elements)) = fields.get(member) {
                                 let mut borrowed = elements.borrow_mut();
                                 if index_num >= borrowed.len() {
@@ -427,14 +386,11 @@ impl Interpreter {
             }
             Statement::CompoundAssignment { target, operator, value } => {
                 
-                // Get current value
                 let current_value = self.environment.get(target)
                     .ok_or_else(|| format!("Undefined variable: {}", target))?;
                 
-                // Evaluate the right-hand side
                 let rhs_value = self.evaluate_expression(value)?;
                 
-                // Perform the compound operation
                 let new_value = match operator {
                     CompoundOperator::AddAssign => {
                         self.evaluate_binary_op(&current_value, &BinaryOperator::Add, &rhs_value)?
@@ -457,10 +413,8 @@ impl Interpreter {
                 Ok(ControlFlow::None)
             }
             Statement::Increment { target } => {
-                // Get current value
                 let current_value = self.evaluate_expression(target)?;
                 
-                // Add 1
                 let one = match current_value {
                     Value::Int8(_) => Value::Int8(1),
                     Value::Int16(_) => Value::Int16(1),
@@ -479,15 +433,12 @@ impl Interpreter {
                 
                 let new_value = self.evaluate_binary_op(&current_value, &BinaryOperator::Add, &one)?;
                 
-                // Now update the target
                 match target {
                     Expression::Identifier(name) => {
                         self.environment.set(name, new_value)?;
                     }
                     Expression::MemberAccess { object, member } => {
-                        // Handle member increment
                         if matches!(**object, Expression::This) {
-                            // Regular instance member
                             if let Some(ref mut instance) = self.current_struct_instance {
                                 instance.insert(member.clone(), new_value);
                             } else {
@@ -502,10 +453,8 @@ impl Interpreter {
                 Ok(ControlFlow::None)
             }
             Statement::Decrement { target } => {
-                // Get current value
                 let current_value = self.evaluate_expression(target)?;
                 
-                // Subtract 1
                 let one = match current_value {
                     Value::Int8(_) => Value::Int8(1),
                     Value::Int16(_) => Value::Int16(1),
@@ -524,15 +473,12 @@ impl Interpreter {
                 
                 let new_value = self.evaluate_binary_op(&current_value, &BinaryOperator::Subtract, &one)?;
                 
-                // Now update the target
                 match target {
                     Expression::Identifier(name) => {
                         self.environment.set(name, new_value)?;
                     }
                     Expression::MemberAccess { object, member } => {
-                        // Handle member decrement
                         if matches!(**object, Expression::This) {
-                            // Regular instance member
                             if let Some(ref mut instance) = self.current_struct_instance {
                                 instance.insert(member.clone(), new_value);
                             } else {
@@ -550,7 +496,6 @@ impl Interpreter {
                 let condition_value = self.evaluate_expression(condition)?;
                 
                 if condition_value.is_truthy() {
-                    // Execute then block
                     for stmt in then_block {
                         let flow = self.execute_statement(stmt)?;
                         if !matches!(flow, ControlFlow::None) {
@@ -558,7 +503,6 @@ impl Interpreter {
                         }
                     }
                 } else {
-                    // Check elif branches
                     let mut executed = false;
                     for (elif_condition, elif_block) in elif_branches {
                         let elif_value = self.evaluate_expression(elif_condition)?;
@@ -574,7 +518,6 @@ impl Interpreter {
                         }
                     }
                     
-                    // Execute else block if no elif was executed
                     if !executed {
                         if let Some(else_statements) = else_block {
                             for stmt in else_statements {
@@ -601,7 +544,7 @@ impl Interpreter {
                         match flow {
                             ControlFlow::None => {}
                             ControlFlow::Break => return Ok(ControlFlow::None),
-                            ControlFlow::Continue => break, // Break inner loop to continue outer
+                            ControlFlow::Continue => break,
                             ControlFlow::Return(v) => return Ok(ControlFlow::Return(v)),
                         }
                     }
@@ -609,13 +552,10 @@ impl Interpreter {
                 Ok(ControlFlow::None)
             }
             Statement::For { init, condition, increment, body } => {
-                // Create new scope for the loop variable
                 self.environment.push_scope();
                 
-                // Execute initialization
                 self.execute_statement(init)?;
                 
-                // Loop
                 loop {
                     let condition_value = self.evaluate_expression(condition)?;
                     if !condition_value.is_truthy() {
@@ -630,7 +570,7 @@ impl Interpreter {
                                 self.environment.pop_scope();
                                 return Ok(ControlFlow::None);
                             }
-                            ControlFlow::Continue => break, // Break inner loop to continue outer
+                            ControlFlow::Continue => break,
                             ControlFlow::Return(v) => {
                                 self.environment.pop_scope();
                                 return Ok(ControlFlow::Return(v));
@@ -638,7 +578,6 @@ impl Interpreter {
                         }
                     }
                     
-                    // Execute increment statement
                     self.execute_statement(increment)?;
                 }
                 
@@ -646,20 +585,15 @@ impl Interpreter {
                 Ok(ControlFlow::None)
             }
             Statement::ForIn { variable, var_type: _, iterable, body } => {
-                // Create new scope for loop variable
                 self.environment.push_scope();
                 
-                // Evaluate iterable (must be an array or ArrayList)
                 let array_value = self.evaluate_expression(iterable)?;
                 
-                // Get array elements
                 let elements = match array_value {
                     Value::Array(arr_ref) => {
-                        // Clone the array to iterate over
                         arr_ref.borrow().clone()
                     },
                     Value::StructInstance { ref struct_name, ref fields } if struct_name == "Util::ArrayList" || struct_name.starts_with("Util::ArrayList<") => {
-                        // Handle ArrayList iteration - iterate over the internal _data array
                         match fields.get("_data") {
                             Some(Value::Array(arr_ref)) => arr_ref.borrow().clone(),
                             _ => return Err("ArrayList missing or corrupted _data field".to_string()),
@@ -668,12 +602,9 @@ impl Interpreter {
                     _ => return Err(format!("For-in loop requires an array or ArrayList, found {:?}", array_value)),
                 };
                 
-                // Iterate over elements
                 for element in elements.iter() {
-                    // Define loop variable in the current scope
                     self.environment.define(variable.clone(), element.clone());
                     
-                    // Execute body
                     for stmt in body {
                         let flow = self.execute_statement(stmt)?;
                         match flow {
@@ -682,7 +613,7 @@ impl Interpreter {
                                 self.environment.pop_scope();
                                 return Ok(ControlFlow::None);
                             }
-                            ControlFlow::Continue => break, // Break inner loop to continue iteration
+                            ControlFlow::Continue => break,
                             ControlFlow::Return(v) => {
                                 self.environment.pop_scope();
                                 return Ok(ControlFlow::Return(v));
@@ -701,7 +632,7 @@ impl Interpreter {
                         match flow {
                             ControlFlow::None => {}
                             ControlFlow::Break => return Ok(ControlFlow::None),
-                            ControlFlow::Continue => break, // Break inner loop to continue outer
+                            ControlFlow::Continue => break,
                             ControlFlow::Return(v) => return Ok(ControlFlow::Return(v)),
                         }
                     }
@@ -720,7 +651,7 @@ impl Interpreter {
                         match flow {
                             ControlFlow::None => {}
                             ControlFlow::Break => return Ok(ControlFlow::None),
-                            ControlFlow::Continue => break, // Break inner loop to continue outer
+                            ControlFlow::Continue => break,
                             ControlFlow::Return(v) => return Ok(ControlFlow::Return(v)),
                         }
                     }
@@ -766,7 +697,6 @@ impl Interpreter {
                     Value::Uint64(n) => n as usize,
                     _ => return Err(format!("Array size must be a non-negative integer, got {:?}", size_value)),
                 };
-                // Initialize array with default values (0 for integers)
                 let default_value = Value::Int32(0);
                 Ok(Value::Array(Rc::new(RefCell::new(vec![default_value; size]))))
             }
@@ -776,10 +706,8 @@ impl Interpreter {
                 
                 match array_value {
                     Value::Array(ref elements) => {
-                        // Borrow the array to read an element
                         let borrowed = elements.borrow();
                         
-                        // Convert index to signed integer to support negative indices
                         let raw_idx = match index_value {
                             Value::Int32(n) => n as i64,
                             Value::Int8(n) => n as i64,
@@ -796,7 +724,6 @@ impl Interpreter {
                         
                         let len = borrowed.len() as i64;
                         let idx = if raw_idx < 0 {
-                            // Negative index: -1 means last element, -2 means second-to-last, etc.
                             let positive_idx = len + raw_idx;
                             if positive_idx < 0 {
                                 return Err(format!("Array index out of bounds: {} (length is {})", raw_idx, len));
@@ -813,8 +740,6 @@ impl Interpreter {
                         Ok(borrowed[idx].clone())
                     }
                     Value::String(ref s) => {
-                        // Support string indexing (returns char)
-                        // Convert index to signed integer to support negative indices
                         let raw_idx = match index_value {
                             Value::Int32(n) => n as i64,
                             Value::Int8(n) => n as i64,
@@ -831,7 +756,6 @@ impl Interpreter {
                         
                         let len = s.len() as i64;
                         let idx = if raw_idx < 0 {
-                            // Negative index: -1 means last element, -2 means second-to-last, etc.
                             let positive_idx = len + raw_idx;
                             if positive_idx < 0 {
                                 return Err(format!("String index out of bounds: {} (length is {})", raw_idx, len));
@@ -852,7 +776,6 @@ impl Interpreter {
                 }
             }
             Expression::FunctionCall { name, arguments } => {
-                // Inline common built-in functions for performance
                 match name.as_str() {
                     "len" if arguments.len() == 1 => {
                         let arg = self.evaluate_expression(&arguments[0])?;
@@ -891,27 +814,21 @@ impl Interpreter {
                 }
             }
             Expression::MethodCall { object, method, arguments } => {
-                // Evaluate the object first
                 let object_value = self.evaluate_expression(object)?;
                 
-                // Check if this is a struct instance method call
                 if let Value::StructInstance { ref struct_name, ref fields } = object_value {
                     return self.call_struct_method(struct_name, fields, method, arguments);
                 }
                 
-                // Check if this is a native struct instance method call
                 if let Value::NativeHandle { ref struct_name, handle_id } = object_value {
                     return self.call_native_method(struct_name, handle_id, method, arguments);
                 }
                 
-                // Otherwise, treat as built-in method (like string methods)
-                // Create a new arguments vector with the object as the first argument
                 let mut method_args = vec![object_value];
                 for arg in arguments {
                     method_args.push(self.evaluate_expression(arg)?);
                 }
                 
-                // Call the method as a regular function with object as first arg
                 self.call_function_with_values(method, method_args)
             }
             Expression::TypeCast { target_type, value } => {
@@ -941,16 +858,11 @@ impl Interpreter {
                 self.evaluate_unary_op(operator, &operand_val)
             }
             Expression::This => {
-                // We can't directly return a Value because we need the struct name
-                // Instead, 'this' is handled specially in MemberAccess
-                // For now, return an error if 'this' is used outside of member access
                 Err("'this' must be used with member access (e.g., this.x)".to_string())
             }
             Expression::MemberAccess { object, member } => { 
-                // Handle 'this' specially
                 if matches!(**object, Expression::This) {
                     if let Some(ref struct_name) = self.current_struct_name {
-                        // Regular instance member
                         if let Some(ref fields) = self.current_struct_instance {
                             return fields.get(member)
                                 .cloned()
@@ -967,7 +879,6 @@ impl Interpreter {
                 
                 match object_value {
                     Value::StructInstance { ref struct_name, ref fields } => {        
-                        // Get field value and call getter if necessary
                         fields.get(member)
                             .cloned()
                             .ok_or_else(|| format!("Struct '{}' has no field '{}'", struct_name, member))
@@ -1062,17 +973,13 @@ impl Interpreter {
             Type::Bool => self.cast_to_bool(value),
             Type::Array(_) => Err("Cannot cast to array type".to_string()),
             Type::Custom(type_name) => {
-                // Type cast to custom struct type - check if there's a converter
                 if let Value::StructInstance { struct_name, .. } = value {
                     if struct_name == type_name {
-                        // Same type, no conversion needed
                         Ok(value.clone())
                     } else {
                         Err(format!("Cannot cast struct '{}' to '{}'", struct_name, type_name))
                     }
                 } else {
-                    // Look for a converter in the target struct
-                    // This would require calling the converter method
                     Err(format!("Type conversion to '{}' not yet implemented", type_name))
                 }
             }
@@ -1080,7 +987,6 @@ impl Interpreter {
         }
     }
     
-    // Type conversion helpers
     fn cast_to_int8(&mut self, value: &Value) -> Result<Value, String> {
         match value {
             Value::Int8(n) => Ok(Value::Int8(*n)),
@@ -1373,13 +1279,10 @@ impl Interpreter {
     }
     
     fn cast_to_string(&mut self, value: &Value) -> Result<Value, String> {
-        // Check if this is a struct instance with a string converter
         if let Value::StructInstance { struct_name, fields } = value {
             if let Some(struct_def) = self.structs.get(struct_name).cloned() {
-                // Look for a string converter
                 for converter in &struct_def.converters {
                     if converter.target_type == Type::String {
-                        // Execute converter body with 'this' context
                         self.environment.push_scope();
                         
                         let old_instance = self.current_struct_instance.clone();
@@ -1387,7 +1290,6 @@ impl Interpreter {
                         self.current_struct_instance = Some(fields.clone());
                         self.current_struct_name = Some(struct_name.clone());
                         
-                        // Execute converter body
                         let mut result = Value::Void;
                         for statement in &converter.body {
                             match self.execute_statement(statement)? {
@@ -1415,7 +1317,6 @@ impl Interpreter {
             }
         }
         
-        // Default string conversion
         Ok(Value::String(value.to_string()))
     }
     
@@ -1446,7 +1347,6 @@ impl Interpreter {
     }
     
     fn evaluate_binary_op(&mut self, left: &Value, op: &BinaryOperator, right: &Value) -> Result<Value, String> {
-        // FAST PATH: Specialized int32 operations (most common case)
         if let (Value::Int32(l), Value::Int32(r)) = (left, right) {
             return match op {
                 BinaryOperator::Add => Ok(Value::Int32(l.wrapping_add(*r))),
@@ -1486,7 +1386,6 @@ impl Interpreter {
             };
         }
         
-        // Check for struct operator overloading first
         if let Value::StructInstance { struct_name, fields } = left {
             let operator_str = match op {
                 BinaryOperator::Add => "+",
@@ -1505,11 +1404,9 @@ impl Interpreter {
                 BinaryOperator::Potentiate => "**",
             };
             
-            // Try to find matching operator overload
             if let Some(struct_def) = self.structs.get(struct_name).cloned() {
                 for operator_overload in &struct_def.operators {
                     if operator_overload.operator == operator_str {
-                        // Check if the right operand matches the parameter type
                         let param_type_matches = match &operator_overload.parameter.param_type {
                             Type::Float32 => matches!(right, Value::Float32(_) | Value::Float64(_)),
                             Type::Float64 => matches!(right, Value::Float64(_)),
@@ -1521,27 +1418,22 @@ impl Interpreter {
                                     false
                                 }
                             }
-                            // Add more type matching as needed
-                            _ => true, // Default to matching for other types
+                            _ => true,
                         };
                         
                         if !param_type_matches {
-                            continue; // Try next operator overload
+                            continue;
                         }
-                        
-                        // Execute operator body with 'this' context and parameter binding
+
                         self.environment.push_scope();
                         
-                        // Bind the parameter to the right operand
                         self.environment.define(operator_overload.parameter.name.clone(), right.clone());
-                        
-                        // Set up 'this' context
+
                         let old_instance = self.current_struct_instance.clone();
                         let old_struct_name = self.current_struct_name.clone();
                         self.current_struct_instance = Some(fields.clone());
                         self.current_struct_name = Some(struct_name.clone());
-                        
-                        // Execute operator body
+
                         let mut result = Value::Void;
                         for statement in &operator_overload.body {
                             match self.execute_statement(statement)? {
@@ -1568,10 +1460,7 @@ impl Interpreter {
                 }
             }
         }
-        
-        // Check if RIGHT operand is a struct (for cases like float32 + Point)
-        // ONLY for commutative operators, we can swap operands and use the struct's operator
-        // Non-commutative operators like -, /, % should NOT be swapped
+
         let is_commutative = matches!(op, 
             BinaryOperator::Add | 
             BinaryOperator::Multiply | 
@@ -1590,14 +1479,12 @@ impl Interpreter {
                     BinaryOperator::NotEqual => "!=",
                     BinaryOperator::And => "&&",
                     BinaryOperator::Or => "||",
-                    _ => unreachable!(), // We already checked is_commutative
+                    _ => unreachable!(),
                 };
                 
-                // Try to find matching operator overload where left operand matches the parameter
                 if let Some(struct_def) = self.structs.get(struct_name).cloned() {
                     for operator_overload in &struct_def.operators {
                         if operator_overload.operator == operator_str {
-                            // Check if the left operand matches the parameter type
                             let param_type_matches = match &operator_overload.parameter.param_type {
                                 Type::Float32 => matches!(left, Value::Float32(_) | Value::Float64(_)),
                                 Type::Float64 => matches!(left, Value::Float64(_)),
@@ -1609,31 +1496,22 @@ impl Interpreter {
                                         false
                                     }
                                 }
-                                // Add more type matching as needed
-                                _ => true, // Default to matching for other types
+                                _ => true,
                             };
                             
                             if !param_type_matches {
-                                continue; // Try next operator overload
+                                continue;
                             }
                             
-                            // For commutative operations, we swap operands conceptually
-                            // The struct's operator expects (this + other), so we call it as (right + left)
-                            // This means 'this' = right, and 'other' = left
-                            
-                            // Execute operator body with 'this' context and parameter binding
                             self.environment.push_scope();
                             
-                            // Bind the parameter to the left operand (swapped)
                             self.environment.define(operator_overload.parameter.name.clone(), left.clone());
                             
-                            // Set up 'this' context (the right operand is now 'this')
                             let old_instance = self.current_struct_instance.clone();
                             let old_struct_name = self.current_struct_name.clone();
                             self.current_struct_instance = Some(fields.clone());
                             self.current_struct_name = Some(struct_name.clone());
                             
-                            // Execute operator body
                             let mut result = Value::Void;
                             for statement in &operator_overload.body {
                                 match self.execute_statement(statement)? {
@@ -1660,16 +1538,13 @@ impl Interpreter {
                     }
                 }
             }
-        } // End of is_commutative check
-        
-        // Handle mixed numeric types by promoting to a common type
+        }
+
         if self.is_numeric(left) && self.is_numeric(right) {
             let left_is_float = self.is_float(left);
             let right_is_float = self.is_float(right);
             
-            // If either operand is float, promote to float
             if left_is_float || right_is_float {
-                // Determine target type: Float64 if either is Float64, otherwise Float32
                 let use_f64 = matches!(left, Value::Float64(_)) || matches!(right, Value::Float64(_));
                 
                 if use_f64 {
@@ -1727,10 +1602,7 @@ impl Interpreter {
                 }
             }
             
-            // If both are integers but different types, promote to larger type for comparison
-            // For arithmetic operations, we'll convert to i64 for simplicity
             if !left_is_float && !right_is_float {
-                // Convert both to i64 for comparison/arithmetic
                 let l = self.to_i64(left).ok_or("Cannot convert to i64")?;
                 let r = self.to_i64(right).ok_or("Cannot convert to i64")?;
                 
@@ -1775,7 +1647,6 @@ impl Interpreter {
             }
         }
         
-        // Fall through to existing type-specific operations
         match (left, right) {
             (Value::Int32(l), Value::Int32(r)) => {
                 match op {
@@ -1885,7 +1756,6 @@ impl Interpreter {
             (Value::Array(l), Value::Array(r)) => {
                 match op {
                     BinaryOperator::Equal => {
-                        // Arrays are equal if they have the same length and all elements are equal
                         let l_borrowed = l.borrow();
                         let r_borrowed = r.borrow();
                         if l_borrowed.len() != r_borrowed.len() {
@@ -1907,7 +1777,6 @@ impl Interpreter {
                         }
                     }
                     BinaryOperator::NotEqual => {
-                        // Not equal is the opposite of equal
                         let equal_result = self.evaluate_binary_op(left, &BinaryOperator::Equal, right)?;
                         if let Value::Bool(is_equal) = equal_result {
                             Ok(Value::Bool(!is_equal))
@@ -1939,7 +1808,6 @@ impl Interpreter {
     }
     
     fn call_function(&mut self, name: &str, arguments: &[Expression]) -> Result<Value, String> {
-        // Evaluate all arguments
         let mut arg_values = Vec::new();
         for arg in arguments {
             arg_values.push(self.evaluate_expression(arg)?);
@@ -1950,20 +1818,16 @@ impl Interpreter {
     
     fn call_function_with_values(&mut self, name: &str, arg_values: Vec<Value>) -> Result<Value, String> {
         
-        // Check if this is a generic ArrayList constructor (Util::ArrayList<Type>)
         if name.starts_with("Util::ArrayList<") && name.ends_with(">") {
             return self.construct_array_list(arg_values);
         }
         
-        // Check if this is a struct constructor
         if let Some(struct_def) = self.structs.get(name).cloned() {
             return self.construct_struct(&struct_def, arg_values);
         }
         
-        // Check for built-in functions
         match name {
             "println" => {
-                // Convert struct instances to strings using their converters
                 let converted_args: Result<Vec<Value>, String> = arg_values.iter()
                     .map(|arg| {
                         if matches!(arg, Value::StructInstance { .. }) {
@@ -1976,7 +1840,6 @@ impl Interpreter {
                 builtins::println(converted_args?)
             }
             "print" => {
-                // Convert struct instances to strings using their converters
                 let converted_args: Result<Vec<Value>, String> = arg_values.iter()
                     .map(|arg| {
                         if matches!(arg, Value::StructInstance { .. }) {
@@ -1990,7 +1853,6 @@ impl Interpreter {
             }
             "type" => builtins::type_of(arg_values),
             _ => {
-                // Check for user-defined functions
                 if let Some(func) = self.functions.get(name).cloned() {
                     self.execute_function_with_args(&func, arg_values)
                 } else {
@@ -2001,39 +1863,30 @@ impl Interpreter {
     }
     
     fn construct_struct(&mut self, struct_def: &StructDefinition, arg_values: Vec<Value>) -> Result<Value, String> {
-        
-        // Find the matching constructor based on argument count and types
         let matching_constructor = struct_def.methods.iter()
             .find(|m| {
-                m.name == struct_def.name && // Constructor has same name as struct
+                m.name == struct_def.name &&
                 m.parameters.len() == arg_values.len()
             });
         
         if let Some(constructor) = matching_constructor {
-            // Check if this is a native constructor (from stdlib with :: in name)
-            // Native constructors have empty bodies but are marked by their namespace
             if constructor.body.is_empty() && struct_def.name.contains("::") {
-                // Native constructor - call into native code
                 return self.construct_native_struct(&struct_def.name, arg_values);
             }
             
-            // Initialize fields with default values (excluding static members)
             let mut fields = HashMap::new();
             
             for member in &struct_def.data_members {  
                 let default_val = if let Some(ref def_expr) = member.default_value {
                     self.evaluate_expression(def_expr)?
                 } else {
-                    // Initialize with zero/empty values based on type
-                    Value::Int32(0) // Simplified - should match member type
+                    Value::Int32(0)
                 };
                 fields.insert(member.name.clone(), default_val);
             }
             
-            // Create a struct instance temporarily
             let mut instance_fields = fields.clone();
             
-            // If it's a default constructor, automatically map parameters to fields
             if constructor.is_default_constructor {
                 for (i, param) in constructor.parameters.iter().enumerate() {
                     if i < arg_values.len() {
@@ -2041,24 +1894,19 @@ impl Interpreter {
                     }
                 }
             } else {
-                // Execute constructor body with 'this' context
-                // Push a new scope for the constructor
                 self.environment.push_scope();
-                
-                // Bind parameters
+
                 for (i, param) in constructor.parameters.iter().enumerate() {
                     if i < arg_values.len() {
                         self.environment.define(param.name.clone(), arg_values[i].clone());
                     }
                 }
-                
-                // Set up 'this' context  
+                 
                 let old_instance = self.current_struct_instance.clone();
                 let old_struct_name = self.current_struct_name.clone();
                 self.current_struct_instance = Some(instance_fields.clone());
                 self.current_struct_name = Some(struct_def.name.clone());
                 
-                // Execute constructor body
                 for statement in &constructor.body {
                     match self.execute_statement(statement)? {
                         ControlFlow::Return(val) => {
@@ -2077,7 +1925,6 @@ impl Interpreter {
                     }
                 }
                 
-                // Get the modified fields from current_struct_instance
                 if let Some(ref modified_fields) = self.current_struct_instance {
                     instance_fields = modified_fields.clone();
                 }
@@ -2098,7 +1945,6 @@ impl Interpreter {
     }
     
     fn construct_native_struct(&mut self, struct_name: &str, arg_values: Vec<Value>) -> Result<Value, String> {
-        // Handle native struct construction
         match struct_name {
             _ => Err(format!("Unknown native struct: {}", struct_name)),
         }
@@ -2111,22 +1957,19 @@ impl Interpreter {
         method_name: &str,
         arguments: &[Expression],
     ) -> Result<Value, String> {
-        // Evaluate arguments
         let mut arg_values = Vec::new();
         for arg in arguments {
             arg_values.push(self.evaluate_expression(arg)?);
         }
         
-        // Dispatch to native implementation
         match (struct_name, method_name) {
             _ => Err(format!("Unknown native method: {}::{}", struct_name, method_name)),
         }
     }
     
     fn construct_array_list(&mut self, arg_values: Vec<Value>) -> Result<Value, String> {
-        // ArrayList constructor: either empty ArrayList() or ArrayList(capacity: int32)
         let initial_capacity = if arg_values.is_empty() {
-            10 // Default capacity
+            10
         } else if arg_values.len() == 1 {
             match &arg_values[0] {
                 Value::Int32(cap) => *cap,
@@ -2136,14 +1979,13 @@ impl Interpreter {
             return Err("ArrayList constructor expects 0 or 1 arguments".to_string());
         };
         
-        // Create instance fields
         let mut fields = HashMap::new();
         fields.insert("_data".to_string(), Value::Array(Rc::new(RefCell::new(Vec::new()))));
         fields.insert("_size".to_string(), Value::Int32(0));
         fields.insert("_capacity".to_string(), Value::Int32(initial_capacity));
         
         Ok(Value::StructInstance {
-            struct_name: "Util::ArrayList".to_string(), // Generic name stored without type parameters
+            struct_name: "Util::ArrayList".to_string(),
             fields,
         })
     }
@@ -2162,12 +2004,10 @@ impl Interpreter {
                 
                 let item = self.evaluate_expression(&arguments[0])?;
                 
-                // Get _data array (has interior mutability via Rc<RefCell>)
                 let data_array = instance_fields.get("_data")
                     .ok_or_else(|| "ArrayList missing _data field".to_string())?;
                 
                 if let Value::Array(arr_ref) = data_array {
-                    // Add item to array (mutates through RefCell)
                     arr_ref.borrow_mut().push(item);
                     Ok(Value::Void)
                 } else {
@@ -2262,27 +2102,19 @@ impl Interpreter {
         method_name: &str,
         arguments: &[Expression],
     ) -> Result<Value, String> {
-        // Handle ArrayList methods specially
         if struct_name == "Util::ArrayList" || struct_name.starts_with("Util::ArrayList<") {
             return self.call_arraylist_method(instance_fields, method_name, arguments);
         }
         
-        // Get the struct definition
         let struct_def = self.structs.get(struct_name)
             .ok_or_else(|| format!("Unknown struct: {}", struct_name))?
             .clone();
         
-        // Find the method
         let method = struct_def.methods.iter()
             .find(|m| m.name == method_name && m.parameters.len() == arguments.len())
             .ok_or_else(|| format!("Method '{}' not found on struct '{}'", method_name, struct_name))?;
         
-        // Check if method is exported (access control)
-        // Allow access if:
-        // 1. Method is exported (public)
-        // 2. We're calling from within the same struct (current_struct_instance exists)
         if !method.is_exported {
-            // Check if we're in a method of the same struct
             let is_internal_call = self.current_struct_instance.is_some();
             
             if !is_internal_call {
@@ -2291,29 +2123,24 @@ impl Interpreter {
             }
         }
         
-        // Evaluate arguments
         let mut arg_values = Vec::new();
         for arg in arguments {
             arg_values.push(self.evaluate_expression(arg)?);
         }
         
-        // Execute method body with 'this' context
         self.environment.push_scope();
         
-        // Bind parameters
         for (i, param) in method.parameters.iter().enumerate() {
             if i < arg_values.len() {
                 self.environment.define(param.name.clone(), arg_values[i].clone());
             }
         }
         
-        // Set up 'this' context
         let old_instance = self.current_struct_instance.clone();
         let old_struct_name = self.current_struct_name.clone();
         self.current_struct_instance = Some(instance_fields.clone());
         self.current_struct_name = Some(struct_name.to_string());
         
-        // Execute method body
         let mut result = Value::Void;
         for statement in &method.body {
             match self.execute_statement(statement)? {
