@@ -1,0 +1,7 @@
+[package]
+name = "eel_parser"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+eel_lexer = { path = "../eel_lexer" }

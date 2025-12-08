@@ -1,0 +1,20 @@
+site_name: Eel documentation
+theme:
+  name: mkdocs
+  color_mode: auto
+  user_color_mode_toggle: false
+use_directory_urls: false
+docs_dir: doc-source
+site_dir: docs
+nav:
+  - About Eel: index.md
+  - Learn Eel: 
+    - Getting Started: learning/getting_started.md
+    - pre-release:
+        - Eel CLI: learning/pre-release/eel_cli.md
+  - API Referance:
+    - pre-release:
+        - Types: api_reference/pre-release/types.md
+        - Builtin functions: api_reference/pre-release/builtins.md
+        - Standard Library: api_reference/pre-release/standard_library.md
+        - Errors: api_reference/pre-release/errors.md

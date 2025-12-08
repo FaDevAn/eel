@@ -1,0 +1,13 @@
+[package]
+name = "eel_cli"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "eel"
+path = "src/main.rs"
+
+[dependencies]
+eel_lexer = { path = "../eel_lexer" }
+eel_parser = { path = "../eel_parser" }
+eel_interpreter = { path = "../eel_interpreter" }

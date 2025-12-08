@@ -1,0 +1,3 @@
+fn main: int32(args: string[]) {
+    ret 0;
+}

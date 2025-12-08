@@ -1,0 +1,10 @@
+[package]
+name = "eel_interpreter"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+eel_parser = { path = "../eel_parser" }
+eel_runtime = { path = "../eel_runtime" }
+eel_module_loader = { path = "../eel_module_loader" }
+eel_lib = { path = "../eel_lib" }
