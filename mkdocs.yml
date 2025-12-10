@@ -7,14 +7,12 @@ use_directory_urls: false
 docs_dir: doc-source
 site_dir: docs
 nav:
-  - About Eel: index.md
-  - Learn Eel: 
-    - Getting Started: learning/getting_started.md
-    - pre-release:
-        - Eel CLI: learning/pre-release/eel_cli.md
-  - API Referance:
-    - pre-release:
-        - Types: api_reference/pre-release/types.md
-        - Builtin functions: api_reference/pre-release/builtins.md
-        - Standard Library: api_reference/pre-release/standard_library.md
-        - Errors: api_reference/pre-release/errors.md
+  - Getting Started: index.md
+  - Reference:
+    - latest:
+        - Types: reference/latest/types.md
+        - Builtin functions: reference/latest/builtins.md
+        - Standard Library: reference/latest/standard_library.md
+        - Errors: reference/latest/errors.md
+  #- Lair:
+    #- About Lair: lair/about_lair.md

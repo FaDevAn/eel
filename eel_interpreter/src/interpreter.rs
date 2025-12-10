@@ -328,7 +328,27 @@ impl Interpreter {
                     }
                 }
                 
-                Err("Member assignment to non-this objects not yet supported".to_string())
+                if let Expression::Identifier(object_name) = object {
+                    let object_value = self.environment.get(object_name)
+                        .ok_or_else(|| format!("Undefined variable: {}", object_name))?;
+                    
+                    if let Value::StructInstance { struct_name, mut fields } = object_value {
+                        if fields.contains_key(member) {
+                            fields.insert(member.clone(), new_value);
+                            self.environment.set(object_name, Value::StructInstance {
+                                struct_name,
+                                fields,
+                            })?;
+                            return Ok(ControlFlow::None);
+                        } else {
+                            return Err(format!("Struct has no field '{}'", member));
+                        }
+                    } else {
+                        return Err(format!("Cannot assign to member of non-struct value"));
+                    }
+                }
+                
+                Err("Member assignment only supported for identifiers and 'this'".to_string())
             }
             Statement::ArrayAssignment { array, index, value } => {
                 let new_value = self.evaluate_expression(value)?;
@@ -829,6 +849,21 @@ impl Interpreter {
                 Err("'this' must be used with member access (e.g., this.x)".to_string())
             }
             Expression::MemberAccess { object, member } => {
+                if matches!(**object, Expression::This) {
+                    if let Some(ref _struct_name) = self.current_struct_name {
+                        if let Some(ref fields) = self.current_struct_instance {
+                            return fields.get(member)
+                                .cloned()
+                                .ok_or_else(|| format!("Field '{}' not found in current struct instance", member));
+                        } else {
+                            return Err("'this' can only be used within struct methods".to_string());
+                        }
+                    } else {
+                        return Err("'this' can only be used within struct methods".to_string());
+                    }
+                }
+
+
                 let object_value = self.evaluate_expression(object)?;
                 
                 match object_value {
@@ -1761,15 +1796,6 @@ impl Interpreter {
         }
     }
     
-    /*fn call_function(&mut self, name: &str, arguments: &[Expression]) -> Result<Value, String> {
-        let mut arg_values = Vec::new();
-        for arg in arguments {
-            arg_values.push(self.evaluate_expression(arg)?);
-        }
-        
-        self.call_function_with_values(name, arg_values)
-    }*/
-    
     fn call_function_with_values(&mut self, name: &str, arg_values: Vec<Value>, is_method: bool) -> Result<Value, String> {
         if let Some(struct_def) = self.structs.get(name).cloned() {
             return self.construct_struct(&struct_def, arg_values);
@@ -1815,6 +1841,9 @@ impl Interpreter {
         }
         else {
             match name {
+                "substring" => builtins::string_substring(arg_values),
+                "toCharArray" => builtins::string_to_char_array(arg_values),
+                "toString" => builtins::char_array_to_string(arg_values),
                 _ => Err(format!("Undefined method: {}", name)),
             }
         }
@@ -1829,7 +1858,11 @@ impl Interpreter {
             });
         
         if let Some(constructor) = matching_constructor {
-            if constructor.body.is_empty() && struct_def.name.contains("::") {
+            let is_native_struct = constructor.body.is_empty() && 
+                (struct_def.name.starts_with("IO::") || 
+                 struct_def.name.starts_with("Native::"));
+            
+            if is_native_struct {
                 return self.construct_native_struct(&struct_def.name, arg_values);
             }
             
@@ -1926,7 +1959,11 @@ impl Interpreter {
                     handle_id,
                 })
             }
-            _ => Err(format!("Unknown native struct: {}", struct_name)),
+            _ => {
+                // Not a native struct - this might be a namespaced user struct
+                // Return an error that indicates this is not a native struct
+                Err(format!("'{}' is not a recognized native struct", struct_name))
+            }
         }
     }
     

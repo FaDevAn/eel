@@ -1,18 +1,13 @@
-struct Point {
-    data:
-        x: float32 -> (get, set)
-        y: float32 = 0.0 -> (get, set)
+import lib.math.{
+    constants::pi,
+    math::add,
+    math::Point
+};
 
-    functions:
-        export default Point(x: float32, y: float32)
-
-        export Point() {
-            this.x = 0.0;
-            this.y = 0.0;
-        }
-}
 
 fn main: int32(args: string[]) {
-    let p = Point();
+    for c in "Hello" {
+        print(c);
+    }
     ret 0;
 }

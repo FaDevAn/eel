@@ -109,3 +109,100 @@ pub fn len(args: Vec<Value>) -> Result<Value, String> {
         _ => Err("len() argument must be an array or string".to_string()),
     }
 }
+
+pub fn string_substring(args: Vec<Value>) -> Result<Value, String> {
+    if args.len() < 2 || args.len() > 3 {
+        return Err(format!("substring() takes 1 or 2 arguments, got {}", args.len()));
+    }
+
+    match &args[0] {
+        Value::String(s) => {
+            if args.len() == 2 {
+                let start = match &args[1] {
+                    Value::Int8(v) => *v as usize,
+                    Value::Int16(v) => *v as usize,
+                    Value::Int32(v) => *v as usize,
+                    Value::Int64(v) => *v as usize,
+                    Value::Int128(v) => *v as usize,
+                    Value::Uint8(v) => *v as usize,
+                    Value::Uint16(v) => *v as usize,
+                    Value::Uint32(v) => *v as usize,
+                    Value::Uint64(v) => *v as usize,
+                    Value::Uint128(v) => *v as usize,
+                    _ => return Err("substring(start): start must be an integer value".to_string()),
+                };
+
+                let substring: String = s.chars().skip(start).collect();
+                Ok(Value::String(substring))
+            }
+            else {
+                let start = match &args[1] {
+                    Value::Int8(v) => *v as usize,
+                    Value::Int16(v) => *v as usize,
+                    Value::Int32(v) => *v as usize,
+                    Value::Int64(v) => *v as usize,
+                    Value::Int128(v) => *v as usize,
+                    Value::Uint8(v) => *v as usize,
+                    Value::Uint16(v) => *v as usize,
+                    Value::Uint32(v) => *v as usize,
+                    Value::Uint64(v) => *v as usize,
+                    Value::Uint128(v) => *v as usize,
+                    _ => return Err("substring(start, end) start must be an integer value".to_string()),
+                };
+
+                let end = match &args[2] {
+                    Value::Int8(v) => *v as usize,
+                    Value::Int16(v) => *v as usize,
+                    Value::Int32(v) => *v as usize,
+                    Value::Int64(v) => *v as usize,
+                    Value::Int128(v) => *v as usize,
+                    Value::Uint8(v) => *v as usize,
+                    Value::Uint16(v) => *v as usize,
+                    Value::Uint32(v) => *v as usize,
+                    Value::Uint64(v) => *v as usize,
+                    Value::Uint128(v) => *v as usize,
+                    _ => return Err("substring(start, end) end must be an integer value".to_string()),
+                };
+
+                let substring: String = s.chars().skip(start).take(end - start).collect();
+                Ok(Value::String(substring))
+            }
+        }
+        _ => Err("Method 'substring' can only be called on string values".to_string()),
+    }
+}
+
+pub fn string_to_char_array(args: Vec<Value>) -> Result<Value, String> {
+    if args.len() != 1 {
+        return Err(format!("to_char_array() takes no arguments, got {}", args.len()));
+    }
+
+    match &args[0] {
+        Value::String(s) => {
+            let char_values: Vec<Value> = s.chars().map(|c| Value::Char(c)).collect();
+            Ok(Value::Array(std::rc::Rc::new(std::cell::RefCell::new(char_values))))
+        }
+        _ => Err("Method 'to_char_array' can only be called on string values".to_string()),
+    }
+}
+
+pub fn char_array_to_string(args: Vec<Value>) -> Result<Value, String> {
+    if args.len() != 1 {
+        return Err(format!("to_string() takes no arguments, got {}", args.len()));
+    }
+
+    match &args[0] {
+        Value::Array(elements) => {
+            let borrowed = elements.borrow();
+            let mut result = String::new();
+            for element in borrowed.iter() {
+                match element {
+                    Value::Char(c) => result.push(*c),
+                    _ => return Err("All elements in the array must be of type 'char'".to_string()),
+                }
+            }
+            Ok(Value::String(result))
+        }
+        _ => Err("Method 'to_string' can only be called on char array values".to_string()),
+    }
+}

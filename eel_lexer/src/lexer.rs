@@ -406,6 +406,7 @@ impl Lexer {
         while !self.is_at_end() && self.peek() != '\n' {
             self.advance();
         }
+        self.skip_whitespace();
     }
 
 
@@ -428,6 +429,7 @@ impl Lexer {
                 self.advance();
             }
         }
+        self.skip_whitespace();
     }
 
 

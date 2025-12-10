@@ -1,0 +1,38 @@
+namespace constants {
+    export let pi = 3.14159;
+}
+
+namespace math {
+    export fn add: int32(a: int32, b: int32) {
+        ret a + b;
+    }
+
+
+    export struct Point {
+        data:
+            x: float32 -> (get, set)
+            y: float32 -> (get, set)
+
+        functions:
+            export default Point(x: float32, y: float32)
+
+            export Point() {
+                this.x = 0.0;
+                this.y = 0.0;
+            }
+
+            export fn compare: bool(other: Point) {
+                ret this.x == other.x && this.y == other.y;
+            }
+
+        operations:
+            export operation "+" (other: Point) {
+                ret Point(this.x + other.x, this.y + other.y);
+            }
+
+        converters:
+            export converter string() {
+                ret f"[Point: x = {this.x}, y = {this.y}]";
+            }
+    }
+}
