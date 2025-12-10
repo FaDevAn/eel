@@ -1001,11 +1001,12 @@ impl Parser {
     fn parse_factor(&mut self) -> Result<Expression, String> {
         let mut left = self.parse_unary()?;
         
-        while let Some(op) = self.match_tokens(&[TokenType::Star, TokenType::Slash, TokenType::Percent]) {
+        while let Some(op) = self.match_tokens(&[TokenType::Star, TokenType::Slash, TokenType::Percent, TokenType::StarStar]) {
             let operator = match op {
                 TokenType::Star => BinaryOperator::Multiply,
                 TokenType::Slash => BinaryOperator::Divide,
                 TokenType::Percent => BinaryOperator::Modulo,
+                TokenType::StarStar => BinaryOperator::Potentiate,
                 _ => unreachable!(),
             };
             let right = self.parse_unary()?;

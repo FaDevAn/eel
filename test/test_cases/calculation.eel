@@ -4,65 +4,230 @@ export fn test_plus_same_types: void() {
 
     test_count ++;
     success_count ++;
-    println("Testing int8 + int8...");
     let assertion = int8(10) + int8(5) == int8(15);
-    println(f"int8(10) + int8(5) == int8(15): {assertion}");
-    if assertion == true {
-        println("SUCCESS\n");
-    }
-    else {
-        println("FAILED\n");
+    if assertion == false {
+        success_count --;
+        println(f"FAILED:\nint8(10) + int8(5) == int8(15): {assertion}\n");
     }
 
     test_count ++;
     success_count ++;
-    println("Testing int16 + int16...");
     let assertion = int16(10) + int16(5) == int16(15);
-    println(f"int16(10) + int16(5) == int16(15): {assertion}");
-    if assertion == true {
-        println("SUCCESS\n");
-    }
-    else {
-        println("FAILED\n");
+    if assertion == false {
+        success_count --;
+        println(f"FAILED:\nint16(10) + int16(5) == int16(15): {assertion}\n");
     }
 
 
     test_count ++;
     success_count ++;
-    println("Testing int32 + int32...");
     let assertion = int32(10) + int32(5) == int32(15);
-    println(f"int32(10) + int32(5) == int32(15): {assertion}");
-    if assertion == true {
-        println("SUCCESS\n");
-    }
-    else {
-        println("FAILED\n");
+    if assertion == false {
+        success_count --;
+        println(f"FAILED:\nint32(10) + int32(5) == int32(15): {assertion}\n");
     }
 
 
     test_count ++;
     success_count ++;
-    println("Testing int64 + int64...");
-    let assertion = int32(10) + int32(5) == int32(15);
-    println(f"int32(10) + int32(5) == int32(15): {assertion}");
-    if assertion == true {
-        println("SUCCESS\n");
-    }
-    else {
-        println("FAILED\n");
+    let assertion = int64(10) + int64(5) == int64(15);
+    if assertion == false {
+        success_count --;
+        println(f"FAILED:\nint64(10) + int64(5) == int64(15): {assertion}\n");
     }
 
 
     test_count ++;
     success_count ++;
-    println("Testing int128 + int128...");
     let assertion = int128(10) + int128(5) == int128(15);
-    println(f"int128(10) + int128(5) == int128(15): {assertion}");
-    if assertion == true {
-        println("SUCCESS\n");
+    if assertion == false {
+        success_count --;
+        println(f"FAILED:\nint128(10) + int128(5) == int128(15): {assertion}\n");
     }
-    else {
-        println("FAILED\n");
+
+
+    test_count ++;
+    success_count ++;
+    let assertion = uint8(10) + uint8(5) == uint8(15);
+    if assertion == false {
+        success_count --;
+        println(f"FAILED:\nuint8(10) + uint8(5) == uint8(15): {assertion}\n");
+    }
+
+
+    test_count ++;
+    success_count ++;
+    let assertion = uint16(10) + uint16(5) == uint16(15);
+    if assertion == false {
+        success_count --;
+        println(f"FAILED:\nuint16(10) + uint16(5) == uint16(15): {assertion}\n");
+    }
+
+
+    test_count ++;
+    success_count ++;
+    let assertion = uint32(10) + uint32(5) == uint32(15);
+    if assertion == false {
+        success_count --;
+        println(f"FAILED:\nuint32(10) + uint32(5) == uint32(15): {assertion}\n");
+    }
+
+
+    test_count ++;
+    success_count ++;
+    let assertion = uint64(10) + uint64(5) == uint64(15);
+    if assertion == false {
+        success_count --;
+        println(f"FAILED:\nuint64(10) + uint64(5) == uint64(15): {assertion}\n");
+    }
+
+
+    test_count ++;
+    success_count ++;
+    let assertion = uint128(10) + uint128(5) == uint128(15);
+    if assertion == false {
+        success_count --;
+        println(f"FAILED:\nuint128(10) + uint128(5) == uint128(15): {assertion}\n");
+    }
+
+
+    test_count ++;
+    success_count ++;
+    let assertion = float32(10) + float32(5) == float32(15);
+    if assertion == false {
+        success_count --;
+        println(f"FAILED:\nfloat32(10) + float32(5) == float32(15): {assertion}\n");
+    }
+
+
+    test_count ++;
+    success_count ++;
+    let assertion = float64(10) + float64(5) == float64(15);
+    if assertion == false {
+        success_count --;
+        println(f"FAILED:\nfloat64(10) + float64(5) == float64(15): {assertion}\n");
+    }
+
+
+    test_count ++;
+    success_count ++;
+    let assertion = string(10) + string(5) == string(105);
+    if assertion == false {
+        success_count --;
+        println(f"FAILED:\nstring(10) + string(5) == string(15): {assertion}\n");
+    }
+
+    println(f"Successful: {success_count}/{test_count}");
+}
+
+export fn test_minus_same_types: void() {
+    let test_count = 0;
+    let success_count = 0;
+
+    test_count ++;
+    success_count ++;
+    let assertion = int8(10) - int8(5) == int8(5);
+    if assertion == false {
+        success_count --;
+        println(f"FAILED:\nint8(10) - int8(5) == int8(5): {assertion}\n");
+    }
+
+    test_count ++;
+    success_count ++;
+    let assertion = int16(10) - int16(5) == int16(5);
+    if assertion == false {
+        success_count --;
+        println(f"FAILED:\nint16(10) - int16(5) == int16(5): {assertion}\n");
+    }
+
+
+    test_count ++;
+    success_count ++;
+    let assertion = int32(10) - int32(5) == int32(5);
+    if assertion == false {
+        success_count --;
+        println(f"FAILED:\nint32(10) - int32(5) == int32(5): {assertion}\n");
+    }
+
+
+    test_count ++;
+    success_count ++;
+    let assertion = int64(10) - int64(5) == int64(5);
+    if assertion == false {
+        success_count --;
+        println(f"FAILED:\nint64(10) - int64(5) == int64(5): {assertion}\n");
+    }
+
+
+    test_count ++;
+    success_count ++;
+    let assertion = int128(10) - int128(5) == int128(5);
+    if assertion == false {
+        success_count --;
+        println(f"FAILED:\nint128(10) - int128(5) == int128(5): {assertion}\n");
+    }
+
+
+    test_count ++;
+    success_count ++;
+    let assertion = uint8(10) - uint8(5) == uint8(5);
+    if assertion == false {
+        success_count --;
+        println(f"FAILED:\nuint8(10) - uint8(5) == uint8(5): {assertion}\n");
+    }
+
+
+    test_count ++;
+    success_count ++;
+    let assertion = uint16(10) - uint16(5) == uint16(5);
+    if assertion == false {
+        success_count --;
+        println(f"FAILED:\nuint16(10) - uint16(5) == uint16(5): {assertion}\n");
+    }
+
+
+    test_count ++;
+    success_count ++;
+    let assertion = uint32(10) - uint32(5) == uint32(5);
+    if assertion == false {
+        success_count --;
+        println(f"FAILED:\nuint32(10) - uint32(5) == uint32(5): {assertion}\n");
+    }
+
+
+    test_count ++;
+    success_count ++;
+    let assertion = uint64(10) - uint64(5) == uint64(5);
+    if assertion == false {
+        success_count --;
+        println(f"FAILED:\nuint64(10) - uint64(5) == uint64(5): {assertion}\n");
+    }
+
+
+    test_count ++;
+    success_count ++;
+    let assertion = uint128(10) - uint128(5) == uint128(5);
+    if assertion == false {
+        success_count --;
+        println(f"FAILED:\nuint128(10) - uint128(5) == uint128(5): {assertion}\n");
+    }
+
+
+    test_count ++;
+    success_count ++;
+    let assertion = float32(10) - float32(5) == float32(5);
+    if assertion == false {
+        success_count --;
+        println(f"FAILED:\nfloat32(10) - float32(5) == float32(5): {assertion}\n");
+    }
+
+
+    test_count ++;
+    success_count ++;
+    let assertion = float64(10) - float64(5) == float64(5);
+    if assertion == false {
+        success_count --;
+        println(f"FAILED:\nfloat64(10) - float64(5) == float64(5): {assertion}\n");
     }
 
     println(f"Successful: {success_count}/{test_count}");

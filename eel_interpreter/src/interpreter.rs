@@ -28,8 +28,6 @@ use eel_parser::enums::{
     UnaryOperator,
 };
 
-use eel_lib;
-
 use eel_parser::parser::Program;
 
 use crate::builtins;
@@ -776,42 +774,12 @@ impl Interpreter {
                 }
             }
             Expression::FunctionCall { name, arguments } => {
-                match name.as_str() {
-                    "len" if arguments.len() == 1 => {
-                        let arg = self.evaluate_expression(&arguments[0])?;
-                        match arg {
-                            Value::Array(ref arr) => Ok(Value::Int32(arr.borrow().len() as i32)),
-                            Value::String(ref s) => Ok(Value::Int32(s.len() as i32)),
-                            _ => Err("len() requires array or string".to_string())
-                        }
-                    }
-                    "type" if arguments.len() == 1 => {
-                        let arg = self.evaluate_expression(&arguments[0])?;
-                        let type_name = match arg {
-                            Value::Int8(_) => "int8",
-                            Value::Int16(_) => "int16",
-                            Value::Int32(_) => "int32",
-                            Value::Int64(_) => "int64",
-                            Value::Int128(_) => "int128",
-                            Value::Uint8(_) => "uint8",
-                            Value::Uint16(_) => "uint16",
-                            Value::Uint32(_) => "uint32",
-                            Value::Uint64(_) => "uint64",
-                            Value::Uint128(_) => "uint128",
-                            Value::Float32(_) => "float32",
-                            Value::Float64(_) => "float64",
-                            Value::Char(_) => "char",
-                            Value::String(_) => "string",
-                            Value::Bool(_) => "bool",
-                            Value::Array(_) => "array",
-                            Value::StructInstance { ref struct_name, .. } => struct_name,
-                            Value::NativeHandle { ref struct_name, .. } => struct_name,
-                            Value::Void => "void",
-                        };
-                        Ok(Value::String(type_name.to_string()))
-                    }
-                    _ => self.call_function(name, arguments)
+                let mut arg_values = Vec::new();
+                for arg in arguments {
+                    arg_values.push(self.evaluate_expression(arg)?);
                 }
+        
+                self.call_function_with_values(name.as_str(), arg_values, false)
             }
             Expression::MethodCall { object, method, arguments } => {
                 let object_value = self.evaluate_expression(object)?;
@@ -829,7 +797,7 @@ impl Interpreter {
                     method_args.push(self.evaluate_expression(arg)?);
                 }
                 
-                self.call_function_with_values(method, method_args)
+                self.call_function_with_values(method, method_args, true)
             }
             Expression::TypeCast { target_type, value } => {
                 let value = self.evaluate_expression(value)?;
@@ -860,21 +828,7 @@ impl Interpreter {
             Expression::This => {
                 Err("'this' must be used with member access (e.g., this.x)".to_string())
             }
-            Expression::MemberAccess { object, member } => { 
-                if matches!(**object, Expression::This) {
-                    if let Some(ref struct_name) = self.current_struct_name {
-                        if let Some(ref fields) = self.current_struct_instance {
-                            return fields.get(member)
-                                .cloned()
-                                .ok_or_else(|| format!("Field '{}' not found in current struct instance", member));
-                        } else {
-                            return Err("'this' can only be used within struct methods".to_string());
-                        }
-                    } else {
-                        return Err("'this' can only be used within struct methods".to_string());
-                    }
-                }
-                
+            Expression::MemberAccess { object, member } => {
                 let object_value = self.evaluate_expression(object)?;
                 
                 match object_value {
@@ -1807,59 +1761,64 @@ impl Interpreter {
         }
     }
     
-    fn call_function(&mut self, name: &str, arguments: &[Expression]) -> Result<Value, String> {
+    /*fn call_function(&mut self, name: &str, arguments: &[Expression]) -> Result<Value, String> {
         let mut arg_values = Vec::new();
         for arg in arguments {
             arg_values.push(self.evaluate_expression(arg)?);
         }
         
         self.call_function_with_values(name, arg_values)
-    }
+    }*/
     
-    fn call_function_with_values(&mut self, name: &str, arg_values: Vec<Value>) -> Result<Value, String> {
-        
-        if name.starts_with("Util::ArrayList<") && name.ends_with(">") {
-            return self.construct_array_list(arg_values);
-        }
-        
+    fn call_function_with_values(&mut self, name: &str, arg_values: Vec<Value>, is_method: bool) -> Result<Value, String> {
         if let Some(struct_def) = self.structs.get(name).cloned() {
             return self.construct_struct(&struct_def, arg_values);
         }
         
-        match name {
-            "println" => {
-                let converted_args: Result<Vec<Value>, String> = arg_values.iter()
-                    .map(|arg| {
-                        if matches!(arg, Value::StructInstance { .. }) {
-                            self.cast_to_string(arg)
-                        } else {
-                            Ok(arg.clone())
-                        }
-                    })
-                    .collect();
-                builtins::println(converted_args?)
-            }
-            "print" => {
-                let converted_args: Result<Vec<Value>, String> = arg_values.iter()
-                    .map(|arg| {
-                        if matches!(arg, Value::StructInstance { .. }) {
-                            self.cast_to_string(arg)
-                        } else {
-                            Ok(arg.clone())
-                        }
-                    })
-                    .collect();
-                builtins::print(converted_args?)
-            }
-            "type" => builtins::type_of(arg_values),
-            _ => {
-                if let Some(func) = self.functions.get(name).cloned() {
-                    self.execute_function_with_args(&func, arg_values)
-                } else {
-                    Err(format!("Undefined function: {}", name))
+        if !is_method {
+            match name {
+                "println" => {
+                    let converted_args: Result<Vec<Value>, String> = arg_values.iter()
+                        .map(|arg| {
+                            if matches!(arg, Value::StructInstance { .. }) {
+                                self.cast_to_string(arg)
+                            } else {
+                                Ok(arg.clone())
+                            }
+                        })
+                        .collect();
+                    builtins::println(converted_args?)
+                }
+                "print" => {
+                    let converted_args: Result<Vec<Value>, String> = arg_values.iter()
+                        .map(|arg| {
+                            if matches!(arg, Value::StructInstance { .. }) {
+                                self.cast_to_string(arg)
+                            } else {
+                                Ok(arg.clone())
+                            }
+                        })
+                        .collect();
+                    builtins::print(converted_args?)
+                }
+                "type" => builtins::type_of(arg_values),
+                "abs" => builtins::abs(arg_values),
+                "len" => builtins::len(arg_values),
+                _ => {
+                    if let Some(func) = self.functions.get(name).cloned() {
+                        self.execute_function_with_args(&func, arg_values)
+                    } else {
+                        Err(format!("Undefined function: {}", name))
+                    }
                 }
             }
         }
+        else {
+            match name {
+                _ => Err(format!("Undefined method: {}", name)),
+            }
+        }
+        
     }
     
     fn construct_struct(&mut self, struct_def: &StructDefinition, arg_values: Vec<Value>) -> Result<Value, String> {
@@ -1946,6 +1905,27 @@ impl Interpreter {
     
     fn construct_native_struct(&mut self, struct_name: &str, arg_values: Vec<Value>) -> Result<Value, String> {
         match struct_name {
+            "IO::File" => {
+                if arg_values.len() != 1 {
+                    return Err("IO::File constructor expects 1 argument".to_string());
+                }
+
+                let path = match &arg_values[0] {
+                    Value::String(s) => s.clone(),
+                    _ => return Err("IO::File constructor expects string path".to_string()),
+                };
+
+                let file = eel_lib::io::File::new(path)?;
+
+                let handle_id = self.next_native_id;
+                self.next_native_id += 1;
+                self.native_instances.insert(handle_id, Box::new(file));
+
+                Ok(Value::NativeHandle {
+                    struct_name: struct_name.to_string(),
+                    handle_id,
+                })
+            }
             _ => Err(format!("Unknown native struct: {}", struct_name)),
         }
     }
@@ -1963,135 +1943,22 @@ impl Interpreter {
         }
         
         match (struct_name, method_name) {
+            ("IO::File", "readLines") => {
+                let instance = self.native_instances.get(&handle_id)
+                    .ok_or_else(|| format!("Invalid native handle: {}", handle_id))?;
+                
+                let native_file = instance.downcast_ref::<eel_lib::io::File>()
+                    .ok_or_else(|| "Failed to downcast to File".to_string())?;
+                
+                let lines = native_file.read_lines()?;
+
+                let eel_lines: Vec<Value> = lines.into_iter()
+                    .map(|s| Value::String(s))
+                    .collect();
+                
+                Ok(Value::Array(Rc::new(RefCell::new(eel_lines))))
+            }
             _ => Err(format!("Unknown native method: {}::{}", struct_name, method_name)),
-        }
-    }
-    
-    fn construct_array_list(&mut self, arg_values: Vec<Value>) -> Result<Value, String> {
-        let initial_capacity = if arg_values.is_empty() {
-            10
-        } else if arg_values.len() == 1 {
-            match &arg_values[0] {
-                Value::Int32(cap) => *cap,
-                _ => return Err("ArrayList constructor expects int32 capacity".to_string()),
-            }
-        } else {
-            return Err("ArrayList constructor expects 0 or 1 arguments".to_string());
-        };
-        
-        let mut fields = HashMap::new();
-        fields.insert("_data".to_string(), Value::Array(Rc::new(RefCell::new(Vec::new()))));
-        fields.insert("_size".to_string(), Value::Int32(0));
-        fields.insert("_capacity".to_string(), Value::Int32(initial_capacity));
-        
-        Ok(Value::StructInstance {
-            struct_name: "Util::ArrayList".to_string(),
-            fields,
-        })
-    }
-    
-    fn call_arraylist_method(
-        &mut self,
-        instance_fields: &HashMap<String, Value>,
-        method_name: &str,
-        arguments: &[Expression],
-    ) -> Result<Value, String> {
-        match method_name {
-            "add" => {
-                if arguments.len() != 1 {
-                    return Err("ArrayList.add() expects 1 argument".to_string());
-                }
-                
-                let item = self.evaluate_expression(&arguments[0])?;
-                
-                let data_array = instance_fields.get("_data")
-                    .ok_or_else(|| "ArrayList missing _data field".to_string())?;
-                
-                if let Value::Array(arr_ref) = data_array {
-                    arr_ref.borrow_mut().push(item);
-                    Ok(Value::Void)
-                } else {
-                    Err("ArrayList internal structure corrupted".to_string())
-                }
-            }
-            "remove" => {
-                if arguments.len() != 1 {
-                    return Err("ArrayList.remove() expects 1 argument".to_string());
-                }
-                
-                let index_val = self.evaluate_expression(&arguments[0])?;
-                let index = match index_val {
-                    Value::Int32(i) => i as usize,
-                    _ => return Err("ArrayList.remove() expects int32 index".to_string()),
-                };
-                
-                let data_array = instance_fields.get("_data")
-                    .ok_or_else(|| "ArrayList missing _data field".to_string())?;
-                
-                if let Value::Array(arr_ref) = data_array {
-                    let mut arr = arr_ref.borrow_mut();
-                    if index >= arr.len() {
-                        return Err(format!("Index {} out of bounds for ArrayList of size {}", index, arr.len()));
-                    }
-                    arr.remove(index);
-                    Ok(Value::Void)
-                } else {
-                    Err("ArrayList internal structure corrupted".to_string())
-                }
-            }
-            "size" => {
-                if !arguments.is_empty() {
-                    return Err("ArrayList.size() expects no arguments".to_string());
-                }
-                
-                let data_array = instance_fields.get("_data")
-                    .ok_or_else(|| "ArrayList missing _data field".to_string())?;
-                
-                if let Value::Array(arr_ref) = data_array {
-                    Ok(Value::Int32(arr_ref.borrow().len() as i32))
-                } else {
-                    Err("ArrayList internal structure corrupted".to_string())
-                }
-            }
-            "at" => {
-                if arguments.len() != 1 {
-                    return Err("ArrayList.at() expects 1 argument".to_string());
-                }
-                
-                let index_val = self.evaluate_expression(&arguments[0])?;
-                let index = match index_val {
-                    Value::Int32(i) => i as usize,
-                    _ => { return Err("ArrayList.at() expects int32 index".to_string()); }
-                };
-                
-                let data_array = instance_fields.get("_data")
-                    .ok_or_else(|| "ArrayList missing _data field".to_string())?;
-                
-                if let Value::Array(arr_ref) = data_array {
-                    let arr = arr_ref.borrow();
-                    arr.get(index)
-                        .cloned()
-                        .ok_or_else(|| format!("Index {} out of bounds for ArrayList of size {}", index, arr.len()))
-                } else {
-                    Err("ArrayList internal structure corrupted".to_string())
-                }
-            }
-            "clear" => {
-                if !arguments.is_empty() {
-                    return Err("ArrayList.clear() expects no arguments".to_string());
-                }
-                
-                let data_array = instance_fields.get("_data")
-                    .ok_or_else(|| "ArrayList missing _data field".to_string())?;
-                
-                if let Value::Array(arr_ref) = data_array {
-                    arr_ref.borrow_mut().clear();
-                    Ok(Value::Void)
-                } else {
-                    Err("ArrayList internal structure corrupted".to_string())
-                }
-            }
-            _ => Err(format!("Unknown ArrayList method: {}", method_name)),
         }
     }
     
@@ -2102,10 +1969,6 @@ impl Interpreter {
         method_name: &str,
         arguments: &[Expression],
     ) -> Result<Value, String> {
-        if struct_name == "Util::ArrayList" || struct_name.starts_with("Util::ArrayList<") {
-            return self.call_arraylist_method(instance_fields, method_name, arguments);
-        }
-        
         let struct_def = self.structs.get(struct_name)
             .ok_or_else(|| format!("Unknown struct: {}", struct_name))?
             .clone();
@@ -2163,12 +2026,6 @@ impl Interpreter {
         self.environment.pop_scope();
         
         Ok(result)
-    }
-    
-    fn call_native_static_method(&self, struct_name: &str, method_name: &str, _arguments: Vec<Value>) -> Result<Value, String> {
-        match (struct_name, method_name) {
-            _ => Err(format!("Unknown native static method: {}::{}", struct_name, method_name))
-        }
     }
 }
 

@@ -181,6 +181,4 @@ pub enum CompoundOperator {
 pub enum PropertyAccessor {
     Get,
     Set,
-    Const,
-    Static,
 }

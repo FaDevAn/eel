@@ -75,3 +75,37 @@ pub fn type_of(args: Vec<Value>) -> Result<Value, String> {
     
     Ok(Value::String(type_name))
 }
+
+pub fn abs(args: Vec<Value>) -> Result<Value, String> {
+    if args.len() != 1 {
+        return Err(format!("abs() takes exactly 1 argument, got {}", args.len()));
+    }
+    
+    match &args[0] {
+        Value::Int8(v) => Ok(Value::Int8(v.abs())),
+        Value::Int16(v) => Ok(Value::Int16(v.abs())),
+        Value::Int32(v) => Ok(Value::Int32(v.abs())),
+        Value::Int64(v) => Ok(Value::Int64(v.abs())),
+        Value::Int128(v) => Ok(Value::Int128(v.abs())),
+        Value::Float32(v) => Ok(Value::Float32(v.abs())),
+        Value::Float64(v) => Ok(Value::Float64(v.abs())),
+        _ => Err("abs() argument must be an integer or float".to_string()),
+    }
+}
+
+pub fn len(args: Vec<Value>) -> Result<Value, String> {
+    if args.len() != 1 {
+        return Err(format!("len() takes exactly 1 argument, got {}", args.len()));
+    }
+    
+    match &args[0] {
+        Value::Array(elements) => {
+            let borrowed = elements.borrow();
+            Ok(Value::Int64(borrowed.len() as i64))
+        },
+        Value::String(s) => {
+            Ok(Value::Int64(s.chars().count() as i64))
+        },
+        _ => Err("len() argument must be an array or string".to_string()),
+    }
+}
